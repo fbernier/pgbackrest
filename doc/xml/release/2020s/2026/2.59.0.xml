@@ -49,6 +49,15 @@
 
                 <p>Suppress <id>unused parameter</id> errors in <proper>meson</proper> compiler probes.</p>
             </release-item>
+
+            <release-item>
+                <release-item-contributor-list>
+                    <release-item-contributor id="francois.bernier"/>
+                </release-item-contributor-list>
+
+                <p>Advise the kernel to drop the page cache for database files read during <cmd>backup</cmd>. This prevents
+                <postgres/>'s working set from being evicted from the operating system page cache on the database host.</p>
+            </release-item>
         </release-improvement-list>
 
         <release-development-list>

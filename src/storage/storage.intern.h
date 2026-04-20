@@ -114,6 +114,10 @@ typedef struct StorageInterfaceNewReadParam
     // Is the file compressible? This is used when the file must be moved across a network and temporary compression is helpful.
     bool compressible;
 
+    // Hint that the file is read once and should not pollute the OS page cache. Drivers that cannot act on this hint must ignore
+    // it. See StorageNewReadParam::noCache for motivation.
+    bool noCache;
+
     // Where to start reading in the file
     const uint64_t offset;
 

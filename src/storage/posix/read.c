@@ -14,6 +14,12 @@ Posix Storage Read
 #include "storage/read.h"
 
 /***********************************************************************************************************************************
+Chunk size for incremental page-cache eviction hints. Chosen large enough that syscall overhead is negligible for streaming
+reads and small enough to bound peak page-cache footprint independent of file size.
+***********************************************************************************************************************************/
+#define STORAGE_READ_POSIX_FADVISE_CHUNK                            ((uint64_t)(2 * 1024 * 1024))
+
+/***********************************************************************************************************************************
 Object types
 ***********************************************************************************************************************************/
 typedef struct StorageReadPosix
@@ -23,6 +29,8 @@ typedef struct StorageReadPosix
 
     int fd;                                                         // File descriptor
     uint64_t current;                                               // Current bytes read from file
+    uint64_t fadviseProgress;                                       // Bytes already hinted for page-cache eviction
+    bool noCache;                                                   // Advise the kernel to drop page cache for this read?
     bool eof;
 } StorageReadPosix;
 
@@ -49,7 +57,15 @@ storageReadPosixFreeResource(THIS_VOID)
     ASSERT(this != NULL);
 
     if (this->fd != -1)
+    {
+#ifdef HAVE_POSIX_FADVISE
+        // Drop any remaining pages this read brought into the page cache before closing the fd.
+        if (this->noCache)
+            (void)posix_fadvise(this->fd, 0, 0, POSIX_FADV_DONTNEED);
+#endif
+
         THROW_ON_SYS_ERROR_FMT(close(this->fd) == -1, FileCloseError, STORAGE_ERROR_READ_CLOSE, strZ(this->interface.name));
+    }
 
     FUNCTION_LOG_RETURN_VOID();
 }
@@ -88,6 +104,12 @@ storageReadPosixOpen(THIS_VOID)
     {
         // Set free callback to ensure the file descriptor is freed
         memContextCallbackSet(objMemContext(this), storageReadPosixFreeResource, this);
+
+#ifdef HAVE_POSIX_FADVISE
+        // Hint that these pages should be evicted first under memory pressure. No-op on Linux before 6.3.
+        if (this->noCache)
+            (void)posix_fadvise(this->fd, 0, 0, POSIX_FADV_NOREUSE);
+#endif
 
         // Seek to offset
         if (this->interface.offset != 0)
@@ -143,6 +165,18 @@ storageReadPosix(THIS_VOID, Buffer *const buffer, const bool block)
         // Update amount of buffer used
         bufUsedInc(buffer, (size_t)actualBytes);
         this->current += (uint64_t)actualBytes;
+
+#ifdef HAVE_POSIX_FADVISE
+        // Incrementally drop pages so peak page-cache footprint stays bounded on large files. The sub-chunk tail is
+        // handled by the free-resource path before close.
+        if (this->noCache && this->current - this->fadviseProgress >= STORAGE_READ_POSIX_FADVISE_CHUNK)
+        {
+            (void)posix_fadvise(
+                this->fd, (off_t)(this->interface.offset + this->fadviseProgress),
+                (off_t)(this->current - this->fadviseProgress), POSIX_FADV_DONTNEED);
+            this->fadviseProgress = this->current;
+        }
+#endif
 
         // If less data than expected was read or the limit has been reached then EOF. The file may not actually be EOF but we are
         // not concerned with files that are growing. Just read up to the point where the file is being extended.
@@ -221,13 +255,14 @@ static const IoReadInterface storageReadPosixInterface =
 FN_EXTERN StorageRead *
 storageReadPosixNew(
     StoragePosix *const storage, const String *const name, const bool ignoreMissing, const uint64_t offset,
-    const Variant *const limit)
+    const Variant *const limit, const bool noCache)
 {
     FUNCTION_LOG_BEGIN(logLevelTrace);
         FUNCTION_LOG_PARAM(STRING, name);
         FUNCTION_LOG_PARAM(BOOL, ignoreMissing);
         FUNCTION_LOG_PARAM(UINT64, offset);
         FUNCTION_LOG_PARAM(VARIANT, limit);
+        FUNCTION_LOG_PARAM(BOOL, noCache);
     FUNCTION_LOG_END();
 
     ASSERT(name != NULL);
@@ -238,6 +273,7 @@ storageReadPosixNew(
         {
             .storage = storage,
             .fd = -1,
+            .noCache = noCache,
         };
     }
     OBJ_NEW_END();

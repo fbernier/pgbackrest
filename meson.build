@@ -222,6 +222,15 @@ if cc.compiles('''int main(void) {({ _Static_assert(1, "foo");});} ''')
   configuration.set('HAVE_STATIC_ASSERT', true, description: 'Does the compiler provide _Static_assert()?')
 endif
 
+# Check for posix_fadvise (Linux and FreeBSD; absent on macOS). Match the feature-macro environment used at compile time so the
+# probe sees the same declarations as the real translation units.
+if cc.links(
+        '''#include <fcntl.h>
+        int main(void) {return posix_fadvise(0, 0, 0, POSIX_FADV_DONTNEED);}''',
+        args: host_machine.system() == 'linux' ? ['-D_POSIX_C_SOURCE=200809L'] : [])
+    configuration.set('HAVE_POSIX_FADVISE', true, description: 'Is posix_fadvise() present?')
+endif
+
 # Enable debug code
 if get_option('debug')
     configuration.set('DEBUG', true, description: 'Enable debug code')

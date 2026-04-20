@@ -33,6 +33,7 @@ typedef struct StorageReadRemote
     bool eof;                                                       // Has the file reached eof?
     bool eofFound;                                                  // Eof found but a block is remaining to be read
     bool compressible;                                              // Is this file compressible?
+    bool noCache;                                                   // Advise remote to drop page cache for this read?
     unsigned int compressLevel;                                     // Level to use for compression
 
 #ifdef DEBUG
@@ -214,6 +215,7 @@ storageReadRemoteOpen(THIS_VOID)
 
         pckWriteBoolP(param, this->interface.version);
         pckWriteStrP(param, this->interface.versionId);
+        pckWriteBoolP(param, this->noCache);
         pckWritePackP(param, ioFilterGroupParamAll(ioReadFilterGroup(storageReadIo(this->read))));
 
         // If the file exists
@@ -271,7 +273,7 @@ FN_EXTERN StorageRead *
 storageReadRemoteNew(
     StorageRemote *const storage, ProtocolClient *const client, const String *const name, const bool ignoreMissing,
     const bool compressible, const unsigned int compressLevel, const uint64_t offset, const Variant *const limit,
-    const bool version, const String *const versionId)
+    const bool version, const String *const versionId, const bool noCache)
 {
     FUNCTION_LOG_BEGIN(logLevelTrace);
         FUNCTION_LOG_PARAM(STORAGE_REMOTE, storage);
@@ -284,6 +286,7 @@ storageReadRemoteNew(
         FUNCTION_LOG_PARAM(VARIANT, limit);
         FUNCTION_LOG_PARAM(BOOL, version);
         FUNCTION_LOG_PARAM(STRING, versionId);
+        FUNCTION_LOG_PARAM(BOOL, noCache);
     FUNCTION_LOG_END();
 
     ASSERT(storage != NULL);
@@ -299,6 +302,7 @@ storageReadRemoteNew(
             .session = protocolClientSessionNewP(client, PROTOCOL_COMMAND_STORAGE_READ, .async = true),
             .compressible = compressible,
             .compressLevel = compressLevel,
+            .noCache = noCache,
         };
     }
     OBJ_NEW_END();

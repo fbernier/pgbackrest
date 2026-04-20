@@ -91,7 +91,7 @@ backupFile(
                     // WAL during recovery.
                     IoRead *const read = storageReadIo(
                         storageNewReadP(
-                            storagePg(), file->pgFile, .ignoreMissing = file->pgFileIgnoreMissing,
+                            storagePg(), file->pgFile, .ignoreMissing = file->pgFileIgnoreMissing, .noCache = true,
                             .limit = file->pgFileCopyExactSize ? VARUINT64(file->pgFileSizeOriginal) : NULL));
                     ioFilterGroupAdd(ioReadFilterGroup(read), cryptoHashNew(hashTypeSha1));
                     ioFilterGroupAdd(ioReadFilterGroup(read), ioSizeNew());
@@ -207,6 +207,7 @@ backupFile(
                         readIo = storageReadIo(
                             storageNewReadP(
                                 storagePg(), file->pgFile, .ignoreMissing = file->pgFileIgnoreMissing, .compressible = compressible,
+                                .noCache = true,
                                 .limit = file->pgFileCopyExactSize ? VARUINT64(file->pgFileSizeOriginal) : NULL));
                     }
 

@@ -229,7 +229,7 @@ hrnStorageReadTestNew(
 
         *this = (HrnStorageReadTest)
         {
-            .posix = storageReadIo(storageReadPosixNew(storage, name, ignoreMissing, offset, limit)),
+            .posix = storageReadIo(storageReadPosixNew(storage, name, ignoreMissing, offset, limit, false)),
         };
     }
     OBJ_NEW_END();

@@ -275,6 +275,7 @@ storageRemoteNewRead(THIS_VOID, const String *const file, const bool ignoreMissi
         FUNCTION_LOG_PARAM(VARIANT, param.limit);
         FUNCTION_LOG_PARAM(BOOL, param.version);
         FUNCTION_LOG_PARAM(STRING, param.versionId);
+        FUNCTION_LOG_PARAM(BOOL, param.noCache);
     FUNCTION_LOG_END();
 
     ASSERT(this != NULL);
@@ -284,7 +285,7 @@ storageRemoteNewRead(THIS_VOID, const String *const file, const bool ignoreMissi
         STORAGE_READ,
         storageReadRemoteNew(
             this, this->client, file, ignoreMissing, this->compressLevel > 0 ? param.compressible : false, this->compressLevel,
-            param.offset, param.limit, param.version, param.versionId));
+            param.offset, param.limit, param.version, param.versionId, param.noCache));
 }
 
 /**********************************************************************************************************************************/

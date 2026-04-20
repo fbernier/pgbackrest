@@ -154,6 +154,12 @@ typedef struct StorageNewReadParam
     bool ignoreMissing;
     bool compressible;
 
+    // Hint that the file is read once and should not pollute the OS page cache. Drivers that can act on this hint should drop
+    // the OS page cache entries backing the file after reading; drivers that cannot must ignore it. Set this for large, streaming
+    // reads on hosts that share the page cache with another workload (notably the PostgreSQL database host during backup) where
+    // retaining the data we just read would evict pages that workload still needs.
+    bool noCache;
+
     // Where to start reading in the file
     const uint64_t offset;
 
